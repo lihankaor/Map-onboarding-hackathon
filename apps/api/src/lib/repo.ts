@@ -8,7 +8,7 @@ const camel = (s: string) => s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
 const JSON_COLS = new Set([
   'score_items', 'info', 'svc', 'stores', 'branches_json', 'admin', 'fees', 'efficiency', 'risk', 'advice', 'ref_rm', 'notify_br',
   'rmv_checks', 'rmv_limits', 'limits', 'rep', 'contact', 'items', 'handover_files', 'payload', 'snapshot', 'rules', 'events',
-  'files', 'store_ids', 'pttt', 'photo', 'result',
+  'files', 'store_ids', 'pttt', 'photo', 'result', 'ui', 'draft',
 ]);
 const ARRAY_COLS = new Set(['score_items', 'stores', 'branches_json', 'notify_br', 'items', 'handover_files', 'snapshot', 'files', 'store_ids', 'pttt']);
 const BOOL_COLS = new Set([
@@ -37,7 +37,7 @@ export function requireStaff(actor: Actor) {
 /** Phạm vi chi nhánh: cán bộ chi nhánh chỉ thấy dữ liệu chi nhánh mình; TSC thấy toàn hệ thống. Ngoài phạm vi: 404. */
 export function inBranchScope(actor: Actor, branchCode: string | null | undefined) {
   if (actor.kind !== 'STAFF') return false;
-  if (isCentral(actor.role)) return true;
+  if (isCentral(actor.role) || actor.allBranches) return true;
   return !!branchCode && actor.branch === branchCode;
 }
 

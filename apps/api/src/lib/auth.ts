@@ -40,7 +40,7 @@ export const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).
 export function staffActor(d: Deps, id: string): Actor | null {
   const s = d.db.prepare('SELECT * FROM staff WHERE id = ? AND active = 1').get(id) as any;
   if (!s) return null;
-  return { kind: 'STAFF', id: s.id, name: s.name, role: s.role as StaffRole, branch: s.branch ?? undefined, title: s.title ?? undefined };
+  return { kind: 'STAFF', id: s.id, name: s.name, role: s.role as StaffRole, branch: s.branch ?? undefined, title: s.title ?? undefined, ...(d.config.demo ? { allBranches: true } : {}) };
 }
 
 export function maActor(d: Deps, phone: string): Actor | null {

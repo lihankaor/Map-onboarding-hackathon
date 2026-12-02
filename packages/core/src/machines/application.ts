@@ -107,7 +107,9 @@ export const applicationMachine: Machine<AppState, AppEvent, AppLike> = {
     T({ from: ['chuyen_cn'], event: 'CIF_CONFIRM', roles: ['RM'], pre: (c) => (c.entity.noCif && !c.entity.cifDone ? null : stepFail('Hồ sơ không cần xác nhận CIF.')), to: 'chuyen_cn' }),
     T({ from: ['chuyen_cn'], event: 'ADVICE_CONFIRM', roles: ['RM'], pre: (c) => (c.entity.accMode === 'ADVICE' && !c.entity.adviceDone ? null : stepFail('Hồ sơ không có phương án báo có cần chốt.')), to: 'chuyen_cn' }),
     T({
-      from: ['chuyen_cn'], event: 'BRANCH_PAPER_UPLOAD', roles: ['RM'], to: 'cho_vtb',
+      from: ['chuyen_cn'], event: 'BRANCH_PAPER_UPLOAD', roles: ['RM'],
+      // Mockup: làn Xanh sang GĐ CN ký tay; Vàng, Đỏ qua RM thẩm định trước
+      to: (c) => (c.entity.lane === 'X' ? 'cho_vtb' : 'cho_rm'),
       pre: (c) =>
         c.entity.noCif && !c.entity.cifDone
           ? ruleFail('MSG-M26')

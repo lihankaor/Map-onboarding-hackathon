@@ -7,6 +7,7 @@ import { nowIso, type Deps } from '../lib/deps.js';
 import { audit } from '../lib/store.js';
 import { expireSupplements, getScanConfig, runScan } from '../services/monitoringService.js';
 import { sendPartnerOrder } from '../services/deviceService.js';
+import { scanFindings } from '../ui/commands.js';
 
 const OWNER = `pid-${process.pid}`;
 
@@ -41,6 +42,7 @@ export function scanDailyIfDue(d: Deps) {
   const c = getScanConfig(d);
   if (c.nextRun && c.nextRun > nowIso(d)) return null;
   const r = runScan(d, SYSTEM_ACTOR);
+  if (d.config.demo) scanFindings(d);
   audit(d, { actor: SYSTEM_ACTOR, action: 'SCAN_RUN', entityType: 'SCAN_CONFIG', entityId: '1', note: r.message });
   return r;
 }

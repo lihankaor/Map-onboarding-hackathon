@@ -14,6 +14,8 @@ export interface Config {
   maChangeInfoEnabled: boolean;
   /** Bật API giả lập /api/sim (chỉ môi trường demo). */
   simApi: boolean;
+  /** Bản trải nghiệm theo mockup: cán bộ mẫu thấy mọi chi nhánh, kho máy dùng chung, trùng hồ sơ chỉ cảnh báo. */
+  demo: boolean;
 }
 
 export const defaultConfig = (over: Partial<Config> = {}): Config => ({
@@ -25,6 +27,7 @@ export const defaultConfig = (over: Partial<Config> = {}): Config => ({
   mcpConfirmTtlMinutes: 10,
   maChangeInfoEnabled: false,
   simApi: true,
+  demo: false,
   ...over,
 });
 

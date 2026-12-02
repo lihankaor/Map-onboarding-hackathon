@@ -82,7 +82,7 @@ export const COMPANIES: CompanyFixture[] = [
     taxCode: '0109988776', name: 'CÔNG TY TNHH THƯƠNG MẠI MINH PHÁT', nameEn: 'MINH PHAT TRADING COMPANY LIMITED', bizType: 'Doanh nghiệp',
     address: '88 Phố Tô Hiệu, Phường Cầu Giấy, TP. Hà Nội', vsic: '4771', mcc: '5651', storeName: 'MINH PHAT TO HIEU',
     rep: { name: 'Hoàng Đức Minh', title: 'Giám đốc', idNo: '001082077665', dob: '1982-04-04', idExpiry: exp, phone: '0915888666', email: 'ketoan@minhphat.vn' },
-    cif: '300221144', coreDocs: { dkkd: true, cccd: true }, accounts: [{ no: '114003881234', branches: ['HN'] }],
+    cif: '300221144', coreDocs: { dkkd: true, cccd: true }, accounts: [{ no: '114003881234', branches: ['HN'] }, { no: '114003885678', branches: ['HN'] }],
     risk: { ageMonths: 36, existingCif12m: true },
   },
   {

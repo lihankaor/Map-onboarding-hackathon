@@ -19,6 +19,8 @@ export interface Actor {
   role: Role; // với MA: vai trò trên merchant đang thao tác (gán theo ngữ cảnh)
   branch?: string; // chi nhánh cán bộ
   title?: string;
+  /** Bản trải nghiệm: một cán bộ mẫu xử lý hồ sơ của mọi chi nhánh (như mockup). */
+  allBranches?: boolean;
 }
 
 export const SYSTEM_ACTOR: Actor = { kind: 'SYSTEM', id: 'SYSTEM', name: 'Hệ thống', role: 'SYSTEM' };

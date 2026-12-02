@@ -31,7 +31,12 @@ export const codes = {
   install: (db: DB, kind: 'GL' | 'LD' | 'KL') => `${kind}${nextSeq(db, kind)}`,
   cb: (db: DB) => `CB${nextSeq(db, 'CB')}`,
   mid: (db: DB) => `MC${String(nextSeq(db, 'MID')).padStart(8, '0')}`,
-  tid: (db: DB) => String(nextSeq(db, 'TID')).padStart(8, '0'),
+  /** TID theo serial như mockup ('6' + 7 số cuối); trùng thì lấy số tuần tự. */
+  tid: (db: DB, serial?: string) => {
+    const t = serial ? `6${serial.replace(/\D/g, '').slice(-7).padStart(7, '0')}` : '';
+    if (t && !db.prepare('SELECT 1 FROM terminals WHERE tid = ?').get(t)) return t;
+    return String(nextSeq(db, 'TID')).padStart(8, '0');
+  },
   vac: (db: DB) => `9688${String(nextSeq(db, 'VAC')).padStart(8, '0')}`,
   contract: (db: DB, year: number) => `MAP-${year}-${String(nextSeq(db, 'CONTRACT')).padStart(7, '0')}`,
 };

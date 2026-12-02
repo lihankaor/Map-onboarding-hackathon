@@ -88,6 +88,10 @@ export function duplicateCheck(d: Deps, o: { taxCode?: string | null; cif?: stri
   const mine = methods(o.svc);
   for (const a of rows) {
     if (methods(a.svc ?? {}).some((m) => mine.includes(m))) {
+      if (d.config.demo) {
+        warnings.push({ msgCode: 'MSG-M47', message: `Khách hàng đã có hồ sơ ${a.code} đang xử lý cùng phương thức thanh toán.` });
+        continue;
+      }
       throw new AppError(422, 'DUPLICATE_APPLICATION', `Khách hàng đã có hồ sơ ${a.code} đang xử lý cùng phương thức thanh toán. Tiếp tục hồ sơ đó hoặc chờ hồ sơ hoàn tất.`, 'MSG-M47', { code: a.code });
     }
   }

@@ -161,7 +161,7 @@ const camelPatch = (p: Record<string, unknown>) => ({
 }) as any;
 
 /** BR-32: chi nhánh hỗ trợ theo mã cán bộ giới thiệu, chi nhánh mở tài khoản, hoặc khách hàng chọn. */
-function supportBranch(d: Deps, app: any, body: any) {
+export function supportBranch(d: Deps, app: any, body: any) {
   const out: Record<string, unknown> = {};
   if (body.refRmCode) {
     const rm = d.db.prepare("SELECT * FROM staff WHERE code = ? AND role = 'RM' AND active = 1").get(String(body.refRmCode).trim()) as any;
@@ -345,7 +345,7 @@ export async function mmLookup(d: Deps, actor: Actor, idNo: string) {
 }
 
 /** UC-MM-02: RM khai báo merchant mới. Nội dung khai báo của RM là kết quả thẩm định (BR-13). */
-export async function createMm(d: Deps, actor: Actor, body: any) {
+export async function createMm(d: Deps, actor: Actor, body: any, opts: { code?: string } = {}) {
   requireRole(actor, ['RM'], 'Chỉ RM khai báo merchant mới.');
   const taxCode = String(body.taxCode ?? '').trim();
   if (!taxCode) throw rule('MSG-M04');
@@ -383,9 +383,10 @@ export async function createMm(d: Deps, actor: Actor, body: any) {
     const devNotes = regularPos(svc) ? validateDevicesForDeclaration(d, actor, stores) : [];
     const id = uid('A');
     const now = nowIso(d);
-    const code = codes.hs(d.db);
-    const fees = { ...(body.fees ?? {}), feeLow: fc.feeLow };
-    const L = laneFor({ svc, risk: lk.risk, mcc, vsic: info.vsic, feeLow: fc.feeLow, licOk: info.licOk, webReviewed: info.webReviewed, stores });
+    const code = opts.code ?? codes.hs(d.db);
+    const feeLow = fc.feeLow || !!body.feeLow;
+    const fees = { ...(body.fees ?? {}), feeLow };
+    const L = laneFor({ svc, risk: lk.risk, mcc, vsic: info.vsic, feeLow, licOk: info.licOk, webReviewed: info.webReviewed, stores });
     d.db.prepare(
       `INSERT INTO applications (id, code, src, status, lane, score, score_items, lane_capped, tax_code, cif, info, svc, stores, branches_json, acc_mode, admin, fees, efficiency, risk,
         branch_code, rm_id, created_by, created_at, updated_at, rm_note, rm_at)
@@ -485,9 +486,9 @@ export function branchPaperUpload(d: Deps, actor: Actor, code: string, body: any
     const fin = relane({ ...app, laneLockedAt: null }, {});
     const lane = (fin.lane as any) ?? app.lane;
     step(d, {
-      machine: applicationMachine, table: T, entityType: ET, entity: app, event: 'BRANCH_PAPER_UPLOAD', actor, input: body,
-      columns: () => ({
-        ...fin, status: 'cho_vtb', cust_signed: 1, signed_at: now.toISOString(), lane_locked_at: now.toISOString(), sign_method: 'PAPER',
+      machine: applicationMachine, table: T, entityType: ET, entity: { ...app, lane }, event: 'BRANCH_PAPER_UPLOAD', actor, input: body,
+      columns: (to) => ({
+        ...fin, status: to, cust_signed: 1, signed_at: now.toISOString(), lane_locked_at: now.toISOString(), sign_method: 'PAPER',
         submitted_at: now.toISOString(), sla_due: laneSlaDue(now, lane, d.cal).toISOString(), updated_at: now.toISOString(),
       }),
       note: `Bản KH ký: ${body.file}`, customerNote: 'Đã ký hợp đồng tại chi nhánh',

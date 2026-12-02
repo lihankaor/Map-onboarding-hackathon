@@ -19,7 +19,7 @@ const IET = 'INSTALL_REQUEST';
 /** Kiểm tra một serial cho cán bộ chi nhánh (MSG-M13, M15, M16). */
 export function checkSerial(d: Deps, serial: string, branch: string | undefined) {
   const dev = d.db.prepare('SELECT * FROM devices WHERE serial = ?').get(serial) as any;
-  if (!dev || (branch && dev.stock_branch !== branch)) throw rule('MSG-M13', { serial, branch: branch ?? '' });
+  if (!dev || (branch && !d.config.demo && dev.stock_branch !== branch)) throw rule('MSG-M13', { serial, branch: branch ?? '' });
   if (dev.status === 'IN_USE') throw rule('MSG-M15', { serial, ref: dev.ref ?? dev.merchant_id ?? '' });
   if (dev.status === 'RESERVED') throw rule('MSG-P07', { serial });
   if (dev.status !== 'IN_STOCK') throw rule('MSG-M16', { serial, reason: dev.note ?? dev.ref ?? dev.status });
@@ -41,7 +41,7 @@ export function validateDevicesForDeclaration(d: Deps, actor: Actor, stores: Sto
       seen.add(dv.serial);
       const dev = checkSerial(d, dv.serial, actor.branch);
       dv.model = dev.model;
-      dv.tid = dv.tid ?? codes.tid(d.db);
+      dv.tid = dv.tid ?? codes.tid(d.db, dv.serial);
       const other = pendingHolder(d, dv.serial, excludeAppId);
       if (other) notes.push({ msgCode: 'MSG-M17', message: `Lưu ý: thiết bị ${dv.serial} cũng đang gán cho hồ sơ chưa duyệt ${other}; hồ sơ nào được duyệt trước sẽ dùng thiết bị.` });
     }
@@ -82,7 +82,7 @@ export function reassignDevice(d: Deps, actor: Actor, code: string, body: any) {
     const dev = checkSerial(d, newSerial, actor.branch);
     found.serial = newSerial;
     found.model = dev.model;
-    found.tid = codes.tid(d.db);
+    found.tid = codes.tid(d.db, newSerial);
     const still = unavailableDevices(d, { stores });
     if (still.length) throw rule('MSG-M09', { detail: still.join(', ') });
     step(d, {
@@ -151,7 +151,7 @@ export function assignDevice(d: Deps, actor: Actor, code: string, body: any) {
     if (items.some((x) => x.serials.includes(body.serial))) throw rule('MSG-P09', { serial: body.serial });
     if (it.serials.length >= it.qty) throw rule('MSG-P08', { n: it.qty });
     const dev = checkSerial(d, body.serial, ir.branchCode);
-    const tid = codes.tid(d.db);
+    const tid = codes.tid(d.db, body.serial);
     reserveDevice(d, body.serial, tid, ir.merchantId, it.storeId, ir.id);
     it.serials.push(body.serial);
     it.tids.push(tid);
@@ -238,7 +238,7 @@ export function applyPartnerEvent(d: Deps, code: string, event: string, data: an
       for (const it of items) {
         const got = serials[it.storeId] ?? Array.from({ length: it.qty }, (_, k) => `${ir.kind === 'LD' ? 'AIO' : 'LOA'}${ir.code.slice(2)}${it.storeId.slice(-3)}${k + 1}`);
         it.serials = got;
-        it.tids = ir.kind === 'LD' ? got.map(() => codes.tid(d.db)) : [];
+        it.tids = ir.kind === 'LD' ? got.map((sn) => codes.tid(d.db, sn)) : [];
       }
       cols.items = items;
       cols.done_at = nowIso(d);

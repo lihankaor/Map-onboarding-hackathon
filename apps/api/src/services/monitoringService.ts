@@ -70,7 +70,7 @@ function addMonths(iso: string, n: number) {
   return x;
 }
 
-function insertAlert(d: Deps, a: {
+export function insertAlert(d: Deps, a: {
   kind: 'HS' | 'SK'; ruleKey: string; eventType?: string; m: any; title: string; detail?: string; source: string; severity: 'MEDIUM' | 'HIGH';
   cycle?: string; scoreAfter?: number; laneAfter?: Lane; status: 'moi' | 'ghi_nhan';
 }) {
@@ -193,7 +193,7 @@ export function alertAction(d: Deps, actor: Actor, code: string, action: string,
         return { alert: reloadAlert(d, a.id), supplementCode: rs, dueAt: due, msgCode: 'MSG-H02', message: msg('MSG-H02') };
       }
       case 'return': {
-        step(d, { machine: alertMachine, table: T, entityType: ET, entity: a, event: 'RETURN', actor, input: body, action: 'ALERT_RETURNED', columns: (to) => ({ status: to, proposal: null }), note: body.reason });
+        step(d, { machine: alertMachine, table: T, entityType: ET, entity: { ...a, supplied: !!d.db.prepare("SELECT 1 FROM supplement_requests WHERE alert_id = ? AND status = 'SUBMITTED'").get(a.id) }, event: 'RETURN', actor, input: body, action: 'ALERT_RETURNED', columns: (to) => ({ status: to, proposal: null }), note: body.reason });
         return { alert: reloadAlert(d, a.id), msgCode: 'MSG-H10', message: msg('MSG-H10') };
       }
       case 'confirm': {

@@ -35,7 +35,7 @@ export function createStore(d: Deps, merchant: { id: string; svc: any }, s: any)
   const id = uid('S');
   const qr = !!merchant.svc.qr;
   const vac = qr && s.accountNo ? codes.vac(d.db) : null;
-  const pttt = [qr ? 'VietQR' : null, merchant.svc.pos ? 'Thẻ qua POS' : null, merchant.svc.ecom ? 'Ecom' : null].filter(Boolean);
+  const pttt = [qr ? 'VietQR' : null, merchant.svc.pos ? 'Thẻ qua POS' : null, merchant.svc.ecom ? 'Ecom' : null, merchant.svc.installment ? 'Trả góp' : null].filter(Boolean);
   d.db.prepare(
     `INSERT INTO stores (id, merchant_id, branch_name, name, address, ward, province, phone, revenue, photo, account_no, vac, pttt, pos_qty, aio_qty, loa_qty, created_at)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
@@ -74,7 +74,7 @@ export function activate(d: Deps, app: any, approvedBy: string, actor: Actor = S
   const mid = codes.mid(d.db);
   const now = nowIso(d);
   const info = app.info ?? {};
-  const contact = app.admin ?? { name: info.rep?.name, phone: app.ownerPhone ?? info.rep?.phone, email: info.rep?.email };
+  const contact = app.admin ?? { name: info.rep?.name, phone: app.ownerPhone ?? info.rep?.phone, email: app.ui?.info?.email || info.rep?.email };
   d.db.prepare(
     `INSERT INTO merchants (id, mid, application_id, name, name_en, tax_code, cif, biz_type, address, rep, contact, mcc, svc, lane, score, risk, channel, contract_no,
       branch_code, rm_id, fees, limits, approved_by, approved_at, last_review_at, created_at)
@@ -89,7 +89,11 @@ export function activate(d: Deps, app: any, approvedBy: string, actor: Actor = S
   [...brNames].forEach((n, i) => d.db.prepare('INSERT INTO merchant_branches (id, merchant_id, name, is_default) VALUES (?,?,?,?)').run(uid('MBR'), id, n, i === 0 ? 1 : 0));
   const stores = (app.stores ?? []).map((s: any) => ({ ...createStore(d, merchant, s), src: s }));
   // Quyền MA: người đăng ký (owner) và quản trị viên khai báo
-  if (app.ownerPhone) addMembership(d, app.ownerPhone, id, 'ADMIN', true);
+  // Người đăng ký chọn người khác làm quản trị viên: người đăng ký là nhân viên mọi điểm bán (mockup)
+  const ownerStaff = !!app.ownerPhone && app.ui?.ob?.admin === false && contact?.phone && contact.phone !== app.ownerPhone;
+  if (app.ownerPhone) addMembership(d, app.ownerPhone, id, ownerStaff ? 'STAFF' : 'ADMIN', !ownerStaff);
+  if (ownerStaff) d.db.prepare('UPDATE memberships SET store_ids = ? WHERE phone = ? AND merchant_id = ?').run(js(stores.map((s: any) => s.id)), app.ownerPhone, id);
+  if (app.ui?.br0) d.db.prepare('UPDATE merchants SET ui = ? WHERE id = ?').run(js({ br0: app.ui.br0 }), id);
   if (contact?.phone && contact.phone !== app.ownerPhone) {
     ensureMaUser(d, contact.phone, contact.name ?? info.rep?.name ?? 'Quản trị viên', contact.email);
     addMembership(d, contact.phone, id, 'ADMIN', !app.ownerPhone);

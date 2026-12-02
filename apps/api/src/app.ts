@@ -20,6 +20,10 @@ import * as mon from './services/monitoringService.js';
 import * as views from './serializers/views.js';
 import { callTool, listTools } from './mcp/mcpService.js';
 import { runJobsOnce } from './jobs/index.js';
+import { seedDemo } from './ui/demoSeed.js';
+import { buildState } from './ui/state.js';
+import { commands, publicCmds } from './ui/commands.js';
+import { demoFirstScan, resetDemo } from './ui/demoReset.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -46,6 +50,7 @@ export function buildApp(o: BuildOptions = {}) {
   const clock = o.clock ?? systemClock;
   const d: Deps = { db, clock, cal: defaultCalendar(), sim: o.sim ?? new Sim(), config: defaultConfig(o.config) };
   if (o.seed !== false) seedDb(db, clock.now());
+  if (d.config.demo && seedDemo(d)) demoFirstScan(d);
   const app = Fastify({ logger: o.logger ?? false });
   app.decorate('deps', d);
 
@@ -297,6 +302,43 @@ export function buildApp(o: BuildOptions = {}) {
     rules: z.array(z.string()).optional(), events: z.array(z.string()).optional(), version: z.number().optional(),
   }).parse(r.body))));
   app.post('/api/mm/scan/run', write('STAFF', (a) => mon.runScan(d, a)));
+
+  // ------------------------------------------------------------ giao diện (dữ liệu theo cấu trúc mockup, lệnh gọi service lõi)
+  app.get('/api/ui/state', async (req) => {
+    const side = z.enum(['MA', 'MM', 'EF']).parse(Q(req).side);
+    // eFast là hệ thống ngoài được giả lập: không có phiên, chỉ trả hồ sơ, văn bản đang chờ của chính luồng eFast
+    if (side === 'EF' && !d.config.simApi) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy.');
+    if (side === 'MM') return buildState(d, need(req, 'STAFF'), side);
+    return buildState(d, side === 'MA' && req.actor?.kind === 'MA' ? req.actor : null, side);
+  });
+  app.post('/api/ui/cmd/:name', write('ANY', async (a, r) => {
+    const f = Object.hasOwn(commands, P(r).name) ? commands[P(r).name] : null;
+    if (!f) throw new AppError(404, 'NOT_FOUND', 'Không có thao tác này.');
+    return stripEntity(await f(d, a, (r.body as any) ?? {}));
+  }));
+  app.post('/api/ui/public/:name', async (req) => {
+    const n = P(req).name;
+    const f = Object.hasOwn(publicCmds, n) ? publicCmds[n] : null;
+    // Các lệnh này nhận OTP giả lập (6 số bất kỳ) nên chỉ mở ở bản trải nghiệm
+    if (!f || !d.config.demo) throw new AppError(404, 'NOT_FOUND', 'Không có thao tác này.');
+    return f(d, (req.body as any) ?? {});
+  });
+  if (d.config.demo) {
+    /** Thanh "Đóng vai" của bản trải nghiệm: cấp phiên cán bộ mẫu theo vai. */
+    const ROLE_USER: Record<string, string> = { RM: 'rm.hn', KSV: 'ksv.hn', BGD: 'bgd.hn', TSCR: 'tsc.rm', TSC: 'tsc.vht', TSCA: 'tsc.admin' };
+    app.post('/api/ui/demo/staff', async (req) => {
+      const b = z.object({ role: z.enum(['RM', 'KSV', 'BGD', 'TSCR', 'TSC', 'TSCA']) }).parse(req.body);
+      return { token: signToken(d, ROLE_USER[b.role], 'STAFF') };
+    });
+    /** Nút Làm lại từ đầu. */
+    app.post('/api/ui/demo/reset', async () => { resetDemo(d); return { ok: true }; });
+    /** Xem phía khách hàng từ MM, vào MA sau liên kết eFast. */
+    app.post('/api/ui/demo/customer', async (req) => {
+      const b = z.object({ phone: z.string().regex(/^0\d{9}$/) }).parse(req.body);
+      if (!maActor(d, b.phone)) throw new AppError(404, 'NOT_FOUND', 'Khách hàng chưa có tài khoản MA.');
+      return { token: signToken(d, b.phone, 'MA') };
+    });
+  }
 
   // ------------------------------------------------------------ callbacks (HMAC, chống lặp)
   const verifyHmac = (req: FastifyRequest) => {

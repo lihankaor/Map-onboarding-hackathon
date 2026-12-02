@@ -420,4 +420,19 @@ CREATE TABLE sim_events (
 );
 `,
   },
+  {
+    id: 2,
+    name: 'ui',
+    // Cột ui: phần dữ liệu màn hình của mockup không nằm trong mô hình lõi (biểu mẫu khách khai, nhãn thiết bị mẫu, bản nháp).
+    sql: `
+ALTER TABLE applications ADD COLUMN ui TEXT;
+ALTER TABLE merchants ADD COLUMN ui TEXT;
+ALTER TABLE stores ADD COLUMN ui TEXT;
+ALTER TABLE change_requests ADD COLUMN ui TEXT;
+ALTER TABLE install_requests ADD COLUMN ui TEXT;
+ALTER TABLE ma_users ADD COLUMN ui TEXT;
+ALTER TABLE ma_users ADD COLUMN draft TEXT;
+CREATE TABLE ui_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL);
+`,
+  },
 ];

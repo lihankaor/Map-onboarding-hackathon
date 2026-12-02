@@ -309,6 +309,7 @@ function applyInfoChange(d: Deps, m: any, p: any) {
       d.db.prepare('INSERT INTO qrs (id, store_id, vac, payload, created_at) VALUES (?,?,?,?,?)').run(uid('Q'), p.storeId, vac, `VAC:${vac}`, nowIso(d));
       break;
     }
+    case 'OTHER': break; // đề nghị khác: ghi nhận, chi nhánh thực hiện
     case 'STOP': d.db.prepare('UPDATE stores SET status = ? WHERE id = ? AND merchant_id = ?').run(p.stop ? 'SUSPENDED' : 'ACTIVE', p.storeId, m.id); break;
     default: throw badRequest('changeType không hợp lệ.');
   }

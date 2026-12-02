@@ -1,0 +1,33 @@
+{
+  "name": "map-smart-onboarding",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Backend MAP Smart Onboarding (POC): TypeScript, Fastify, SQLite",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch apps/api/src/server.ts",
+    "start": "tsx apps/api/src/server.ts",
+    "seed": "tsx apps/api/src/db/seedCli.ts",
+    "test": "vitest run",
+    "test:scenarios": "vitest run tests/scenarios",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.10.2",
+    "@types/qrcode": "^1.5.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.8"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.7.0",
+    "fastify": "^5.2.0",
+    "qrcode": "^1.5.4",
+    "zod": "^3.24.1"
+  }
+}

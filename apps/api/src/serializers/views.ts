@@ -49,6 +49,9 @@ export function maApplicationView(d: Deps, a: any, actor: Actor) {
     taxCode: a.taxCode,
     info: a.info ? { name: a.info.name, nameEn: a.info.nameEn, bizType: a.info.bizType, address: a.info.address, mcc: a.info.mcc, rep: a.info.rep, docs: a.info.docs } : null,
     svc: a.svc,
+    /** Tài khoản thanh toán theo CIF của chính khách hàng, để chọn tài khoản nhận tiền (BR-18). */
+    accounts: (a.info?.accounts ?? []).map((x: any) => ({ no: x.no })),
+    noCif: !!a.noCif,
     accMode: a.accMode,
     stores: a.stores,
     branches: a.branches,

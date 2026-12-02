@@ -1,6 +1,6 @@
-# Backend MAP Smart Onboarding (POC)
+# MAP Smart Onboarding (POC): backend và giao diện MA, MM
 
-Backend cho MAP Smart Onboarding theo SRS bản đầy đủ, CR-HG4-G09b (RM VHT thẩm định trong `cho_tsc`), mockup MA, MM và phương án backend (`PHUONG_AN_BACKEND_MAP.md`). TypeScript, Fastify 5, SQLite (better-sqlite3), monorepo npm workspaces.
+Ứng dụng trọn luồng MAP Smart Onboarding theo SRS bản đầy đủ, CR-HG4-G09b (RM VHT thẩm định trong `cho_tsc`), mockup MA, MM và phương án backend (`PHUONG_AN_BACKEND_MAP.md`). Backend TypeScript, Fastify 5, SQLite (better-sqlite3); giao diện React 19 + Vite 6 (`apps/web`); monorepo npm workspaces.
 
 ## Chạy
 
@@ -8,15 +8,47 @@ Cần Node 22.
 
 ```bash
 npm install
-npm test               # 63 test: unit, API, kịch bản TC-01 đến TC-25
+npm run app            # build giao diện rồi chạy backend: http://localhost:3000 (MA: /#/ma, MM: /#/mm)
+npm run dev            # phát triển: API tsx watch (cổng 3000) + Vite HMR http://localhost:5173 (proxy /api)
+npm test               # 63 test backend: unit, API, kịch bản TC-01 đến TC-25
 npm run test:scenarios # chỉ kịch bản TC
-npm run typecheck
+npm run test:e2e       # 9 luồng trên trình duyệt (Playwright), chạy khi npm run app đang chạy với DB mới
+npm run typecheck      # backend và giao diện
 npm run seed           # nạp dữ liệu mẫu vào data/map.db
-npm start              # http://localhost:3000, tự nạp dữ liệu mẫu nếu DB trống
-MAP_MANUAL_CLOCK=1 npm start   # đồng hồ tua được qua POST /api/sim/clock (demo SLA, hạn RS)
+npm start              # chỉ backend (vẫn phục vụ giao diện nếu đã build)
+MAP_MANUAL_CLOCK=1 npm run app   # đồng hồ tua được qua POST /api/sim/clock (demo SLA, hạn RS)
 ```
 
-Biến môi trường: `PORT`, `MAP_DB` (mặc định `data/map.db`), `MAP_TOKEN_SECRET`, `MAP_CALLBACK_SECRET`, `MAP_MANUAL_CLOCK`, `MAP_CLOCK_START`.
+Biến môi trường: `PORT`, `MAP_DB` (mặc định `data/map.db`), `MAP_TOKEN_SECRET`, `MAP_CALLBACK_SECRET`, `MAP_MANUAL_CLOCK`, `MAP_CLOCK_START`, `MAP_LOG=0` (tắt log request).
+Chạy lại từ đầu: xóa `data/map.db*`, backend tự nạp dữ liệu mẫu khi DB trống.
+
+`npm run test:e2e` cần Playwright cài ngoài dự án (`npm i -g playwright && npx playwright install chromium`), không nằm trong dependencies. `BASE=http://host:port` đổi địa chỉ, `SHOTS=thu-muc` lưu ảnh màn hình từng bước.
+
+## Giao diện (apps/web)
+
+Một ứng dụng, hai kênh, chuyển bằng thanh trên cùng. Mỗi kênh giữ phiên đăng nhập riêng, nên có thể đóng vai khách hàng và cán bộ song song trong một trình duyệt.
+
+- **MA** (`/#/ma`, khách hàng): đăng ký dịch vụ 4 bước (dịch vụ, giấy tờ OCR, điểm bán và tài khoản, ký eFast, iPay hoặc tại chi nhánh), theo dõi hồ sơ, bổ sung và gửi lại, Hồ sơ của tôi (BR-29), merchant với điểm bán và mã VietQR, thêm điểm bán, đăng ký thêm dịch vụ, xác nhận nhận máy bằng OTP (BR-24), gửi bổ sung hồ sơ RS. Chỉ dùng `/api/ma`, nên không thấy làn, điểm, lý do nội bộ, người duyệt (BR-26).
+- **MM** (`/#/mm`, cán bộ): hàng đợi hồ sơ, YC, giao lắp (lọc "việc chờ tôi"), chi tiết hồ sơ với chấm điểm, phân làn, ý kiến nội bộ, lịch sử; khai báo merchant mới (UC-MM-02, gán serial); BGĐ ký số theo lô; RM VHT thẩm định B3a (3 mục rà soát, hạn mức, đề xuất, lưu nháp); KSV VHT phê duyệt B3b (điều chỉnh hạn mức); giao lắp (gán thiết bị, hẹn lịch, bàn giao); danh sách merchant, TID; giám sát, cảnh báo, cấu hình quét và Quét ngay (TSC).
+- **Nút thao tác trên MM lấy từ `allowedActions`** của từng hồ sơ, yêu cầu, giao lắp, cảnh báo. Giao diện không tự suy luận quyền: ví dụ KSV VHT không thấy nút Phê duyệt khi B3a chưa xong (M41). Mọi lệnh ghi gửi `Idempotency-Key` và `If-Match`.
+- **Công cụ giả lập** (thanh trên cùng): hộp SMS và thông báo (xem OTP), thêm sự kiện giám sát, đối tác LD, KL tiếp nhận và hoàn tất, core banking mở CIF, chạy job nền. Màn hình ký eFast, iPay là bản giả lập gọi `/api/sim/sign/:id`.
+- File tải lên là tên file giả lập (POC không lưu file), giống backend.
+
+Thay đổi backend đi kèm giao diện: `maApplicationView` trả thêm `accounts` (tài khoản theo CIF của chính khách hàng, để chọn tài khoản nhận tiền theo BR-18) và `noCif`; thêm `POST /api/mm/applications/:code/documents` (RM tải giấy tờ khi core chưa có, MSG-M02); thêm `POST /api/sim/open-cif`; `server.ts` phục vụ `apps/web/dist` cùng cổng.
+
+### Kịch bản đã kiểm tra trên trình duyệt (`tests/e2e/flows.mjs`)
+
+| Luồng | Vai |
+| --- | --- |
+| Xanh: MA ký eFast, BGĐ ký số, hệ thống tự duyệt, MID, VAC, QR | 0912345789, bgd.hn |
+| Vàng: iPay, RM trình, BGĐ ký, KSV duyệt | 0903112456, rm.bd, bgd.bd, ksv.bd |
+| Đỏ: KSV chuyển TSC, M41 ẩn nút, B3a, B3b điều chỉnh hạn mức, tạo LD | 0988456123, rm.hn, bgd.hn, ksv.hn, tsc.rm, tsc.vht |
+| BR-26 trên MA sau luồng Đỏ | 0988456123 |
+| Thiết bị: RM khai báo POS thông thường, gán serial, ký tay, hẹn lịch, bàn giao, KH xác nhận OTP | rm.hn, 0912345789 |
+| YC: thêm điểm bán VietQR tự duyệt; thêm loa, ký eFast, BGĐ ký | 0936818818, bgd.hn |
+| Giám sát: sự kiện, Quét ngay, RS, KH bổ sung, đề xuất đóng, KSV đóng merchant | tsc.vht, rm.hn, 0977888221, ksv.hn |
+| Chưa có CIF: chuyển chi nhánh, M26, mở CIF, ký tay, duyệt | 0912345789, rm.hn |
+| Trả bổ sung và gửi lại | 0904222333, rm.hk |
 
 ## Tài khoản mẫu
 
@@ -30,6 +62,8 @@ Biến môi trường: `PORT`, `MAP_DB` (mặc định `data/map.db`), `MAP_TOKE
 ## Cấu trúc
 
 ```
+apps/web/src              Giao diện React: main.tsx (thanh demo, cổng), ma/MaApp.tsx, mm/MmApp.tsx, sim.tsx, api.ts, ui.tsx
+tests/e2e/flows.mjs       Kiểm thử đầu cuối trên trình duyệt
 packages/core/src         Lõi không phụ thuộc hạ tầng
   machines/               5 máy trạng thái: application, changeRequest, install (GL, LD, KL), alert
   machine.ts              Engine chung: canTransition (vai trò -> trạng thái -> pre -> validate), allowedActions
@@ -66,14 +100,14 @@ tests/unit, tests/api, tests/scenarios
 | Chung | `GET /api/health`, `GET /api/me` |
 | MA onboarding | `POST /api/ma/applications`, `GET/PATCH /api/ma/applications/:code`, `POST .../documents` (OCR), `.../sign` (`EFAST`, `IPAY`, `BRANCH`), `.../withdraw-branch`, `.../resubmit` |
 | MA sau kích hoạt | `GET /api/ma/merchants[/:mid]`, `POST /api/ma/change-requests` (`ADD_STORE`, `ADD_SERVICE`), `GET /api/ma/change-requests[/:code]`, `GET /api/ma/install-requests`, `POST /api/ma/install-requests/:code/confirm` (OTP), `GET /api/ma/supplements`, `POST /api/ma/supplements/:code/submit`, `GET /api/ma/my-records` (BR-29) |
-| MM onboarding | `GET /api/mm/lookup?idNo=`, `POST /api/mm/applications`, `GET /api/mm/applications[?status=&lane=&mine=true]`, `GET /api/mm/applications/:code` |
+| MM onboarding | `GET /api/mm/lookup?idNo=`, `POST /api/mm/applications`, `POST /api/mm/applications/:code/documents`, `GET /api/mm/applications[?status=&lane=&mine=true]`, `GET /api/mm/applications/:code` |
 | MM thao tác hồ sơ | `POST /api/mm/applications/:code/{send, cif-confirm, advice-confirm, branch-paper-upload, customer-not-sign, reassign-device, rm-submit, bank-sign, bank-paper-upload, approve, rmv-submit, rmv-return-branch, return-rmv, return, reject}`, `PUT .../rmv-draft`, `POST /api/mm/sign/batch` |
 | MM yêu cầu | `GET /api/mm/change-requests[/:code]`, `POST /api/mm/change-requests/:code/{paper-upload, bank-sign, bank-paper-upload, approve, rmv-submit, rmv-return-branch, return-rmv, reject}`, `PUT .../rmv-draft` |
 | MM thiết bị | `GET /api/mm/install-requests[/:code]`, `POST /api/mm/install-requests/:code/{assign, appointment, handover, resend}`, `GET /api/mm/devices` |
 | MM merchant | `GET /api/mm/merchants[/:mid]` |
 | Giám sát | `GET /api/mm/alerts[/:code]`, `POST /api/mm/alerts/:code/{verify, ask-customer, propose-close, confirm, return}`, `GET/PUT /api/mm/scan-config`, `POST /api/mm/scan/run` |
 | MCP | `GET /internal/mcp/tools`, `POST /internal/mcp/call {tool, args}` |
-| Giả lập | `POST /api/sim/sign/:signRequestId`, `/api/sim/events`, `/api/sim/partner/:code/{accepted,installed,connected}`, `/api/sim/system` (treo hệ thống ngoài), `/api/sim/clock`, `/api/sim/jobs/run`, `GET /api/sim/outbox` |
+| Giả lập | `POST /api/sim/sign/:signRequestId`, `/api/sim/events`, `/api/sim/partner/:code/{accepted,installed,connected}`, `/api/sim/system` (treo hệ thống ngoài), `/api/sim/open-cif`, `/api/sim/clock`, `/api/sim/jobs/run`, `GET /api/sim/outbox` |
 
 Mọi phản hồi chi tiết trên MM kèm `allowedActions`; giao diện chỉ bật nút có trong danh sách này.
 

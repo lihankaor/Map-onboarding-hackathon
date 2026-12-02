@@ -2,29 +2,34 @@
   "name": "map-smart-onboarding",
   "private": true,
   "version": "0.1.0",
-  "description": "Backend MAP Smart Onboarding (POC): TypeScript, Fastify, SQLite",
+  "description": "MAP Smart Onboarding (POC): backend Fastify, SQLite và giao diện MA, MM (React)",
   "workspaces": [
     "packages/*",
     "apps/*"
   ],
   "type": "module",
   "scripts": {
-    "dev": "tsx watch apps/api/src/server.ts",
+    "app": "npm run build:web && npm run start",
+    "dev": "concurrently -k -n api,web -c blue,green \"tsx watch apps/api/src/server.ts\" \"npm run dev -w @map/web\"",
     "start": "tsx apps/api/src/server.ts",
+    "build:web": "npm run build -w @map/web",
     "seed": "tsx apps/api/src/db/seedCli.ts",
     "test": "vitest run",
     "test:scenarios": "vitest run tests/scenarios",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "test:e2e": "node tests/e2e/flows.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && npm run typecheck -w @map/web"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.12",
     "@types/node": "^22.10.2",
     "@types/qrcode": "^1.5.5",
+    "concurrently": "^9.2.1",
     "tsx": "^4.19.2",
     "typescript": "^5.6.3",
     "vitest": "^2.1.8"
   },
   "dependencies": {
+    "@fastify/static": "^8.2.0",
     "better-sqlite3": "^11.7.0",
     "fastify": "^5.2.0",
     "qrcode": "^1.5.4",

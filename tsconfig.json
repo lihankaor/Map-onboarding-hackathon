@@ -12,5 +12,5 @@
     "baseUrl": ".",
     "paths": { "@map/core": ["packages/core/src/index.ts"] }
   },
-  "include": ["packages/*/src", "apps/*/src", "tests"]
+  "include": ["packages/*/src", "apps/api/src", "tests"]
 }

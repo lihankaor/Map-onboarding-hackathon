@@ -208,6 +208,12 @@ export function buildApp(o: BuildOptions = {}) {
     return: (a, c, b) => approval.returnToCustomer(d, c, a, b),
     reject: (a, c, b) => approval.reject(d, 'APPLICATION', c, a, b),
   };
+  /** RM tải giấy tờ (OCR, BR-03 đến BR-05) khi core banking chưa có bản còn hiệu lực (MSG-M02). */
+  app.post('/api/mm/applications/:code/documents', write('STAFF', async (a, r) => {
+    requireRole(a, ['RM']);
+    const out: any = await appSvc.uploadDocument(d, a, P(r).code, r.body ?? {});
+    return mmApp(a, P(r).code, { result: out.result });
+  }));
   app.post('/api/mm/applications/:code/:action', write('STAFF', (a, r) => {
     const { code, action } = P(r);
     const f = appActions[action];
@@ -361,6 +367,14 @@ export function buildApp(o: BuildOptions = {}) {
       if (b.advanceMinutes) clock.advanceMinutes(b.advanceMinutes);
       if (b.advanceDays) clock.advanceDays(b.advanceDays);
       return { now: nowIso(d) };
+    });
+    /** Giả lập chi nhánh mở CIF, tài khoản thanh toán trên core cho khách hàng chưa có CIF (TC-12). */
+    app.post('/api/sim/open-cif', async (req) => {
+      const b = z.object({ taxCode: z.string().min(1), branch: z.string().default('HN') }).parse(req.body);
+      const n = String(Date.now()).slice(-6);
+      const v = { cif: `3009${n}`, accounts: [{ no: `11100${n}1`, branches: [b.branch] }] };
+      d.sim.openedCif.set(b.taxCode, v);
+      return v;
     });
     app.post('/api/sim/jobs/run', async () => runJobsOnce(d));
     app.get('/api/sim/outbox', async () => db.prepare('SELECT * FROM outbox ORDER BY id DESC LIMIT 100').all());
